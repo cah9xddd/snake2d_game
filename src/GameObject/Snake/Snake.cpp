@@ -1,185 +1,132 @@
 #include "Snake.h"
 
-Snake::Snake(SDL_Renderer* renderer)
+#include <algorithm>
+
+#include "Random/Random.h"
+
+Snake::Snake(SDL_Renderer* renderer) :
+    head_texture(LoadTexture(renderer, "sprites/square_head.png")),
+    body_texture(LoadTexture(renderer, "sprites/square_body.png"))
+{}
+
+void Snake::Create(Difficulty difficulty)
 {
-    head_texture = IMG_LoadTexture(renderer, "assets/sprites/square_head.png");
-    body_texture = IMG_LoadTexture(renderer, "assets/sprites/square_body.png");
-}
+    auto& gm = GameManager::GetInstance();
 
-Snake::~Snake()
-{
-    std::cout << "SNAKE DESTRUCTOR" << std::endl;
-    SDL_DestroyTexture(head_texture);
-    head_texture = nullptr;
-    SDL_DestroyTexture(body_texture);
-    body_texture = nullptr;
-}
+    body.clear();
+    pending_growth = 0;
+    passed_time    = std::chrono::milliseconds(0);
 
-/// @brief Create snake for new game
-/// @param difficulty set speed of snake, depends on difficulty lvl
-void Snake::Create(const DIFFICULTY_ difficulty = DIFFICULTY_NORMAL)
-{
-    snake_body.clear();
+    const int head_x = RandomInt(GameManager::START_LENGTH - 1, GameManager::SIZE_X / 2);
+    const int head_y = RandomInt(0, GameManager::SIZE_Y - 1);
+    for (int i = 0; i < GameManager::START_LENGTH; ++i)
+    {
+        body.emplace_back(head_x - i, head_y);
+        gm.SetSquare(body.back(), Cell::Snake);
+    }
 
-    int rand_x = rand() % GameManager::GetInstance().SIZE_X / 2 + 2;
-    int rand_y = rand() % GameManager::GetInstance().SIZE_Y;
+    direction     = { 1, 0 };
+    new_direction = { 1, 0 };
 
-    snake_body.emplace_back(rand_x, rand_y);
-    snake_body.emplace_back(rand_x - 1, rand_y);
-    snake_body.emplace_back(rand_x - 2, rand_y);
-
-    for (auto&& i : snake_body) { GameManager::GetInstance().SetSquare(i, 1); }
-
-    move_type     = MOVE_TYPE_NORMAL;
-    direction     = Vector2<int>(1, 0);
-    new_direction = Vector2<int>(1, 0);
-
-    time_between_movements = std::chrono::milliseconds(difficulty);
+    time_between_movements = std::chrono::milliseconds(static_cast<int>(difficulty));
 }
 
 void Snake::Update(std::chrono::milliseconds delta_time)
 {
-    Vector2<float> square_size = GameManager::GetInstance().GetSquareSize();
-
     passed_time += delta_time;
+    if (passed_time < time_between_movements) { return; }
 
-    if (time_between_movements < passed_time)
+    // keep the remainder so the speed is stable, but don't let a long stall
+    // (e.g. dragging the window) turn into several steps in a row
+    passed_time = std::min(passed_time - time_between_movements, time_between_movements);
+
+    if (!Step()) { GameManager::GetInstance().SetGameState(GameState::Lose); }
+}
+
+bool Snake::Step()
+{
+    auto& gm = GameManager::GetInstance();
+
+    direction                   = new_direction;
+    const Vector2<int> new_head = body.front() + direction;
+
+    if (!GameManager::IsInside(new_head)) { return false; }
+
+    // the tail cell becomes free on this step, unless the snake is growing
+    const bool tail_moves = pending_growth == 0;
+    if (gm.GetSquare(new_head) == Cell::Snake && !(tail_moves && new_head == body.back())) { return false; }
+
+    if (tail_moves)
     {
-        passed_time = std::chrono::milliseconds(0);
-        direction   = new_direction;
+        gm.SetSquare(body.back(), Cell::Empty);
+        body.pop_back();
+    }
+    else { --pending_growth; }
 
-        switch (move_type)
-        {
-            case MOVE_TYPE_NORMAL : {
-                if (GameManager::GetInstance().CheckLose(snake_body.front() + direction)) { return; }
-                head_coordinates = snake_body.front() + direction;
-                GameManager::GetInstance().SetSquare(snake_body.back(), 0);
+    body.push_front(new_head);
+    gm.SetSquare(new_head, Cell::Snake);
+    return true;
+}
 
-                prev_tail_coordinates = snake_body.back();
-                snake_body.pop_back();
+void Snake::TryChangeDirection(Vector2<int> new_dir)
+{
+    // forbid turning 180 degrees into own neck
+    if (new_dir + direction != Vector2<int> { 0, 0 }) { new_direction = new_dir; }
+}
 
-                snake_body.emplace_front(head_coordinates);
-                GameManager::GetInstance().SetSquare(head_coordinates, 1);
-                break;
-            }
-            case MOVE_TYPE_REVERSED : {
-                if (GameManager::GetInstance().CheckLose(snake_body.back() + direction)) { return; }
-                head_coordinates = snake_body.back() + direction;
-                GameManager::GetInstance().SetSquare(snake_body.front(), 0);
+void Snake::HandleInput(const SDL_Event& event)
+{
+    if (event.type != SDL_KEYDOWN || event.key.repeat != 0) { return; }
 
-                prev_tail_coordinates = snake_body.front();
-                snake_body.pop_front();
-
-                snake_body.emplace_back(head_coordinates);
-                GameManager::GetInstance().SetSquare(head_coordinates, 1);
-                break;
-            }
-        }
+    switch (event.key.keysym.scancode)
+    {
+        case SDL_SCANCODE_UP :
+        case SDL_SCANCODE_W :
+            TryChangeDirection({ 0, -1 });
+            break;
+        case SDL_SCANCODE_DOWN :
+        case SDL_SCANCODE_S :
+            TryChangeDirection({ 0, 1 });
+            break;
+        case SDL_SCANCODE_LEFT :
+        case SDL_SCANCODE_A :
+            TryChangeDirection({ -1, 0 });
+            break;
+        case SDL_SCANCODE_RIGHT :
+        case SDL_SCANCODE_D :
+            TryChangeDirection({ 1, 0 });
+            break;
+        default :
+            break;
     }
 }
 
-void Snake::HandleInput(SDL_Event& event)
+void Snake::Grow()
 {
-    if (event.type == SDL_KEYDOWN && event.key.repeat == 0)
-    {
-        switch (event.key.keysym.sym)
-        {
-            case SDLK_UP : {
-                if (direction.y != 1) { new_direction = Vector2<int>(0, -1); }
-                break;
-            }
-            case SDLK_DOWN : {
-                if (direction.y != -1) { new_direction = Vector2<int>(0, 1); }
-                break;
-            }
-            case SDLK_LEFT : {
-                if (direction.x != 1) { new_direction = Vector2<int>(-1, 0); }
-                break;
-            }
-            case SDLK_RIGHT : {
-                if (direction.x != -1) { new_direction = Vector2<int>(1, 0); }
-                break;
-            }
-            case SDLK_w : {
-                if (direction.y != 1) { new_direction = Vector2<int>(0, -1); }
-                break;
-            }
-            case SDLK_s : {
-                if (direction.y != -1) { new_direction = Vector2<int>(0, 1); }
-                break;
-            }
-            case SDLK_a : {
-                if (direction.x != 1) { new_direction = Vector2<int>(-1, 0); }
-                break;
-            }
-            case SDLK_d : {
-                if (direction.x != -1) { new_direction = Vector2<int>(1, 0); }
-                break;
-            }
-        }
-    }
+    ++pending_growth;
 }
 
-void Snake::IncrementBody()
+void Snake::Reverse()
 {
-    if (move_type == MOVE_TYPE_NORMAL) { snake_body.push_back(snake_body.back()); }
-    else { snake_body.push_front(snake_body.front()); }
+    std::reverse(body.begin(), body.end());
+    // continue moving out of the old tail: away from the neck segment
+    direction     = body[0] - body[1];
+    new_direction = direction;
 }
 
-void Snake::ReverseSnake()
+Vector2<int> Snake::GetHeadCoordinates() const
 {
-
-    if (move_type == MOVE_TYPE_NORMAL)
-    {
-        move_type        = MOVE_TYPE_REVERSED;
-        head_coordinates = snake_body.back();
-    }
-    else
-    {
-        move_type        = MOVE_TYPE_NORMAL;
-        head_coordinates = snake_body.front();
-    }
-    direction = new_direction = prev_tail_coordinates - head_coordinates;
+    return body.front();
 }
 
-Vector2<int> Snake::GetHeadCoordinates()
+void Snake::Render(SDL_Renderer* renderer) const
 {
-    return head_coordinates;
-}
+    const auto square_size = GameManager::GetInstance().GetSquareSize();
 
-void Snake::Render(SDL_Renderer* renderer)
-{
-
-    auto square_size = GameManager::GetInstance().GetSquareSize();
-    if (move_type == MOVE_TYPE_NORMAL)
+    for (std::size_t i = 0; i < body.size(); ++i)
     {
-        auto i = snake_body.begin();
-        auto k = snake_body.end();
-        for (; i != k; ++i)
-        {
-            SDL_Rect texture_rect;
-            texture_rect.x = (square_size.x * (*i).x);
-            texture_rect.y = (square_size.y * (*i).y);
-            texture_rect.w = square_size.x;
-            texture_rect.h = square_size.y;
-            if (i == snake_body.begin()) { SDL_RenderCopy(renderer, head_texture, nullptr, &texture_rect); }
-            else { SDL_RenderCopy(renderer, body_texture, nullptr, &texture_rect); }
-        }
-    }
-    else
-    {
-        auto i = snake_body.rbegin();
-        auto k = snake_body.rend();
-
-        for (; i != snake_body.rend(); ++i)
-        {
-            SDL_Rect texture_rect;
-            texture_rect.x = (square_size.x * (*i).x);
-            texture_rect.y = (square_size.y * (*i).y);
-            texture_rect.w = square_size.x;
-            texture_rect.h = square_size.y;
-            if (i == snake_body.rbegin()) { SDL_RenderCopy(renderer, head_texture, nullptr, &texture_rect); }
-            else { SDL_RenderCopy(renderer, body_texture, nullptr, &texture_rect); }
-        }
+        const SDL_FRect rect { square_size.x * static_cast<float>(body[i].x),
+                               square_size.y * static_cast<float>(body[i].y), square_size.x, square_size.y };
+        SDL_RenderCopyF(renderer, i == 0 ? head_texture.get() : body_texture.get(), nullptr, &rect);
     }
 }

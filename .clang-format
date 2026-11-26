@@ -1,6 +1,6 @@
 ColumnLimit: 110
 AccessModifierOffset: -4
-lignAfterOpenBracket: Align
+AlignAfterOpenBracket: Align
 AlignArrayOfStructures: Right
 AlignConsecutiveAssignments : Consecutive 
 AlignConsecutiveBitFields : Consecutive 
@@ -105,4 +105,4 @@ SpacesInCStyleCastParentheses : false
 SpacesInConditionalStatement : false
 SpacesInParentheses : false
 SpacesInSquareBrackets : false
-TabWidth : 4
+TabWidth : 4

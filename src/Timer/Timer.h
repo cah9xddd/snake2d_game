@@ -5,26 +5,18 @@
 
 class Timer {
 public:
-    explicit Timer() {};
-    ~Timer() {};
-    inline std::chrono::milliseconds GetDeltaTime() const;
-    void                             Tick();
+    Timer() : last_ticks(SDL_GetTicks64()) {}
+
+    std::chrono::milliseconds GetDeltaTime() const { return delta_time; }
+
+    void Tick()
+    {
+        const Uint64 now = SDL_GetTicks64();
+        delta_time = std::chrono::milliseconds(static_cast<std::chrono::milliseconds::rep>(now - last_ticks));
+        last_ticks = now;
+    }
 
 private:
-    std::chrono::milliseconds delta_time = std::chrono::milliseconds(0);
-    std::chrono::milliseconds last_time  = std::chrono::milliseconds(0);
+    Uint64                    last_ticks;
+    std::chrono::milliseconds delta_time { 0 };
 };
-
-inline std::chrono::milliseconds Timer::GetDeltaTime() const
-{
-    return delta_time;
-}
-
-inline void Timer::Tick()
-{
-    auto now = std::chrono::milliseconds(SDL_GetTicks());
-
-    delta_time = (now - last_time);
-
-    last_time = now;
-}

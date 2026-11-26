@@ -1,39 +1,44 @@
 // This is a personal academic project. Dear PVS-Studio, please check it.
 
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
+// PVS-Studio Static Code Analyzer for C, C++, C#, and Java:
+// https://pvs-studio.com
 #pragma once
+#include <chrono>
 
-#include "GameObject/GameObject.h"
+#include "SDL2/SDL.h"
 
-class Food : public GameObject {
+#include "Resources/Resources.h"
+#include "Vector2/Vector2.h"
+
+enum class FoodType {
+    Normal,     // snake grows
+    Reverse,    // snake grows and swaps head with tail
+};
+
+class Food {
 public:
-    enum FOOD_TYPE_ {
-        FOOD_TYPE_NORMAL  = 10,
-        FOOD_TYPE_REVERSE = 20,
-    };
+    explicit Food(SDL_Renderer* renderer);
 
-    Food(SDL_Renderer* renderer);
-    ~Food() override;
+    void Render(SDL_Renderer* renderer) const;
+    void Update(std::chrono::milliseconds delta_time);
 
-    void Render(SDL_Renderer* renderer) override;
-    void Update(std::chrono::milliseconds delta_time) override;
-    void HandleInput(SDL_Event& event) override {};
+    /// @brief places food on a random empty square
+    /// @return false if there are no empty squares left
+    bool CreateNewFood();
 
-    void CreateNewFood();
-
-    FOOD_TYPE_ GetFoodType() const;
-
-    Vector2<int> GetCoordinates();
+    FoodType     GetFoodType() const;
+    int          GetPoints() const;
+    Vector2<int> GetCoordinates() const;
 
 private:
-    FOOD_TYPE_ type;
+    FoodType type = FoodType::Normal;
 
     Vector2<int> coordinates;
 
+    // pulse animation
     bool  shrinking = true;
     float scale     = 1.f;
-    float border    = 0.f;
 
-    SDL_Texture* food_texture;
-    SDL_Texture* reverse_food_texture;
+    TexturePtr food_texture;
+    TexturePtr reverse_food_texture;
 };

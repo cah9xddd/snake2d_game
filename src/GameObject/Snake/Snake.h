@@ -1,41 +1,46 @@
 #pragma once
-#include <list>
+#include <chrono>
+#include <deque>
+
+#include "SDL2/SDL.h"
 
 #include "GameManager/GameManager.h"
-#include "GameObject/GameObject.h"
+#include "Resources/Resources.h"
 
-class Snake : public GameObject {
+class Snake {
 public:
-    enum MOVE_TYPE_ {
-        MOVE_TYPE_NORMAL   = 0,
-        MOVE_TYPE_REVERSED = 1,
-    };
+    explicit Snake(SDL_Renderer* renderer);
 
-    Snake(SDL_Renderer* renderer);
-    ~Snake() override;
+    /// @brief Create snake for new game
+    /// @param difficulty sets speed of snake
+    void Create(Difficulty difficulty = Difficulty::Normal);
 
-    void Render(SDL_Renderer* renderer) override;
-    void Update(std::chrono::milliseconds delta_time) override;
-    void HandleInput(SDL_Event& event) override;
+    /// @brief moves the snake when it's time; sets GameState::Lose on collision
+    void Update(std::chrono::milliseconds delta_time);
+    void HandleInput(const SDL_Event& event);
+    void Render(SDL_Renderer* renderer) const;
 
-    void         Create(const DIFFICULTY_ difficulty);
-    void         IncrementBody();
-    void         ReverseSnake();
-    Vector2<int> GetHeadCoordinates();
+    /// @brief snake grows by one segment on its next step
+    void Grow();
+    /// @brief swaps head and tail; snake keeps moving away from its old body
+    void Reverse();
+
+    Vector2<int> GetHeadCoordinates() const;
 
 private:
-    std::chrono::milliseconds time_between_movements = std::chrono::milliseconds(150);
-    std::chrono::milliseconds passed_time            = std::chrono::milliseconds(0);
+    /// @return false if the snake crashed
+    bool Step();
+    void TryChangeDirection(Vector2<int> new_dir);
 
-    MOVE_TYPE_ move_type = MOVE_TYPE_NORMAL;
+    std::chrono::milliseconds time_between_movements { static_cast<int>(Difficulty::Normal) };
+    std::chrono::milliseconds passed_time { 0 };
 
-    Vector2<int>            head_coordinates;
-    std::list<Vector2<int>> snake_body;
-    Vector2<int>            prev_tail_coordinates;
+    std::deque<Vector2<int>> body;    // front() is the head
+    int                      pending_growth = 0;
 
-    Vector2<int> direction;
-    Vector2<int> new_direction;
+    Vector2<int> direction { 1, 0 };
+    Vector2<int> new_direction { 1, 0 };
 
-    SDL_Texture* head_texture;
-    SDL_Texture* body_texture;
+    TexturePtr head_texture;
+    TexturePtr body_texture;
 };

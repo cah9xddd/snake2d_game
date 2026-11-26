@@ -1,19 +1,13 @@
 // This is a personal academic project. Dear PVS-Studio, please check it.
 
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
+// PVS-Studio Static Code Analyzer for C, C++, C#, and Java:
+// https://pvs-studio.com
 #pragma once
 #include <memory>
-#include <vector>
 
-#include "SDL2/SDL.h"
-#include "SDL2/SDL_image.h"
-#include "SDL2/SDL_ttf.h"
-
-#include "GameManager/GameManager.h"
 #include "GameObject/Background/Background.h"
 #include "GameObject/Field/Field.h"
 #include "GameObject/Food/Food.h"
-#include "GameObject/GameObject.h"
 #include "GameObject/Snake/Snake.h"
 #include "SDLManager/SDLManager.h"
 #include "Timer/Timer.h"
@@ -21,26 +15,29 @@
 
 class Framework {
 public:
-    explicit Framework(const char* game_title, int x, int y, int w, int h, bool fullscreen);
-    ~Framework();
-    // bool Init(const char *game_title, int x, int y, int w, int h, bool fullscreen);
+    Framework(const char* game_title, int w, int h, bool fullscreen);
+
     void HandleEvents();
     void Update();
     void Render();
-    void LoadMedia();
-    void TimerTick();
 
-    inline bool Running() { return is_running; }
+    bool Running() const { return is_running; }
+
+    bool InitFailed() const { return init_failed; }
 
 private:
-    bool is_running = false;
+    void StartNewGame();
+    void OnFoodEaten();
 
-    int screen_width;
-    int screen_height;
+    bool is_running  = false;
+    bool init_failed = true;
 
+    // Members are destroyed in reverse order: textures and UI go away
+    // before the renderer and SDL itself, so keep sdl_manager first.
     std::unique_ptr<SDLManager> sdl_manager;
     std::unique_ptr<UIManager>  ui_manager;
-    std::unique_ptr<Timer>      timer;
+
+    Timer timer;
 
     std::unique_ptr<Background> background;
     std::unique_ptr<Field>      field;

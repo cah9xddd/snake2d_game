@@ -1,19 +1,12 @@
 // This is a personal academic project. Dear PVS-Studio, please check it.
 
-// PVS-Studio Static Code Analyzer for C, C++, C#, and Java: https://pvs-studio.com
+// PVS-Studio Static Code Analyzer for C, C++, C#, and Java:
+// https://pvs-studio.com
 #pragma once
 
-#include "GameObject/GameObject.h"
+#include "SDL2/SDL.h"
 
-class Field : public GameObject {
+class Field {
 public:
-    Field();
-    ~Field() override;
-
-    void Render(SDL_Renderer* renderer) override;
-    void Update(std::chrono::milliseconds delta_time) override {};
-    void HandleInput(SDL_Event& event) override {};
-
-private:
-    SDL_Rect field;
+    void Render(SDL_Renderer* renderer) const;
 };
